@@ -1,6 +1,6 @@
 """Minimal Anthropic Messages API client."""
 
-from .llm import ProviderError, post_json
+from llm import ProviderError, post_json
 
 API = "https://api.anthropic.com/v1/messages"
 VERSION = "2026-10-21"

@@ -1,8 +1,8 @@
 import pytest
 
-from diff_gremlin.anthropic import build_payload, extract_text
-from diff_gremlin.llm import ProviderError
-from diff_gremlin.providers import choose
+from anthropic import build_payload, extract_text
+from llm import ProviderError
+from providers import choose
 
 MESSAGES = [
     {"role": "system", "content": "be strict"},

@@ -2,11 +2,14 @@
 
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 from typing import BinaryIO
 
 API = "https://api.github.com"
 WRITE_ROLES = {"admin", "maintain", "write"}
+MAX_TAG_PAGES = 5  # 500 tags
+MAX_COMPARE_PAGES = 3  # 300 commits
 MAX_COMMENT_PAGES = 50  # 5,000 comments. Stops a runaway loop.
 
 
@@ -121,3 +124,68 @@ class GitHub:
             if err.code == 406:  # GitHub refuses to render very large diffs
                 raise DiffTooLarge("GitHub cannot render this diff") from err
             raise
+
+    # --- Release notes ---
+
+    def list_tag_names(self, repo: str) -> list[str]:
+        names: list[str] = []
+        for page in range(1, MAX_TAG_PAGES + 1):
+            with self._open(
+                f"/repos/{repo}/tags?per_page=100&page={page}", "application/vnd.github+json"
+            ) as resp:
+                tags = json.load(resp)
+            names += [t["name"] for t in tags]
+            if len(tags) < 100:
+                break
+        return names
+
+    def commits_between(self, repo: str, base: str | None, head: str) -> tuple[list[dict], int]:
+        """Commits after `base` up to `head`, oldest first, and the real total.
+        With no base (first release) this is the latest 100 commits of `head`."""
+        head = urllib.parse.quote(head, safe="")
+        if base is None:
+            with self._open(
+                f"/repos/{repo}/commits?sha={head}&per_page=100", "application/vnd.github+json"
+            ) as resp:
+                commits = json.load(resp)
+            return commits[::-1], len(commits)
+        base = urllib.parse.quote(base, safe="")
+        commits, total = [], 0
+        for page in range(1, MAX_COMPARE_PAGES + 1):
+            with self._open(
+                f"/repos/{repo}/compare/{base}...{head}?per_page=100&page={page}",
+                "application/vnd.github+json",
+            ) as resp:
+                data = json.load(resp)
+            total = data.get("total_commits", 0)
+            commits += data.get("commits", [])
+            if len(data.get("commits", [])) < 100:
+                break
+        return commits, max(total, len(commits))
+
+    def release_exists(self, repo: str, tag: str) -> bool:
+        try:
+            with self._open(
+                f"/repos/{repo}/releases/tags/{urllib.parse.quote(tag, safe='')}",
+                "application/vnd.github+json",
+            ):
+                return True
+        except urllib.error.HTTPError as err:
+            if err.code == 404:
+                return False
+            raise
+
+    def create_release(
+        self, repo: str, tag: str, body: str, draft: bool = False, prerelease: bool = False
+    ) -> None:
+        self._post(
+            f"/repos/{repo}/releases",
+            {
+                "tag_name": tag,
+                "name": tag,
+                "body": body,
+                "draft": draft,
+                "prerelease": prerelease,
+                "generate_release_notes": False,
+            },
+        )

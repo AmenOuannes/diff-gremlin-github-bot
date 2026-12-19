@@ -1,0 +1,27 @@
+name: Diff Gremlin release notes
+
+on:
+  push:
+    tags: ["v[0-9]*.[0-9]*.[0-9]*"]
+
+permissions: {}
+
+# One run per tag. A retry waits, then sees the release that exists.
+concurrency:
+  group: diff-gremlin-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # create the release
+    steps:
+      # No checkout. The notes come from the GitHub API. Consumers pin this to a commit SHA.
+      - uses: AmenOuannes/diff-gremlin-github-bot@main
+        with:
+          github-token: ${{ github.token }}
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          release-draft: "true"

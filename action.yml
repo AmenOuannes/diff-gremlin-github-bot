@@ -1,14 +1,19 @@
 name: Diff Gremlin
-description: Reviews a pull request diff with AI when an approved user comments "@diff-gremlin review".
+description: Reviews a pull request diff with AI on an approved comment, and drafts release notes when a version tag is pushed.
 author: AmenOuannes
 
 inputs:
   github-token:
-    description: Token with contents:read and pull-requests:write.
+    description: "Token. Reviews need contents:read and pull-requests:write. Release notes need contents:write."
     required: true
   allowed-users:
-    description: Comma-separated GitHub logins allowed to request a review.
-    required: true
+    description: Comma-separated GitHub logins allowed to request a review. Not used for release notes.
+    required: false
+    default: ""
+  release-draft:
+    description: "For release notes: true creates a draft release for you to check and publish."
+    required: false
+    default: "false"
   anthropic-api-key:
     description: Anthropic API key. Set this or openai-api-key.
     required: false
@@ -40,8 +45,8 @@ runs:
         ALLOWED_USERS: ${{ inputs.allowed-users }}
         ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
         OPENAI_API_KEY: ${{ inputs.openai-api-key }}
+        RELEASE_DRAFT: ${{ inputs.release-draft }}
         AI_PROVIDER: ${{ inputs.provider }}
         AI_MODEL: ${{ inputs.model }}
         MAX_DIFF_BYTES: ${{ inputs.max-diff-bytes }}
-        PYTHONPATH: ${{ github.action_path }}/src
-      run: python3 -m diff_gremlin
+      run: python3 "${{ github.action_path }}/src/main.py"

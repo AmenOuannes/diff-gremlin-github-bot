@@ -1,4 +1,4 @@
-from diff_gremlin.review import NO_ISSUES, build_messages, render, sanitize
+from review import NO_ISSUES, build_messages, render, sanitize
 
 FINDING = """> **1 finding** — 🔴 1 high
 

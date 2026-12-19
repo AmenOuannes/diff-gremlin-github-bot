@@ -1,6 +1,6 @@
 """Local test: review a diff from stdin and print the comment. Nothing is posted.
 
-    git diff main | PYTHONPATH=src uv run python -m diff_gremlin.dry_run [--inline]
+    git diff main | uv run python src/dry_run.py [--inline]
 
 Each run is saved in .dry-runs/<timestamp>/ (git ignores it): diff.patch, review.md, meta.json.
 """
@@ -12,9 +12,9 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from .__main__ import review_diff
-from .llm import ProviderError
-from .providers import choose
+from llm import ProviderError
+from main import review_diff
+from providers import choose
 
 LOG_DIR = Path(".dry-runs")
 

@@ -1,6 +1,6 @@
 """Minimal OpenAI Chat Completions client."""
 
-from .llm import ProviderError, post_json
+from llm import ProviderError, post_json
 
 API = "https://api.openai.com/v1/chat/completions"
 

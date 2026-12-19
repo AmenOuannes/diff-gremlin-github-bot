@@ -2,7 +2,7 @@ import io
 
 import pytest
 
-from diff_gremlin.github import DiffTooLarge, read_bounded
+from github import DiffTooLarge, read_bounded
 
 
 def test_read_bounded_returns_data_within_limit():

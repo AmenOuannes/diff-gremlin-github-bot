@@ -1,6 +1,6 @@
 import pytest
 
-from diff_gremlin.gate import Skip, evaluate, parse_allowlist
+from gate import Skip, evaluate, parse_allowlist
 
 ALLOWED = parse_allowlist("Alice, bob")
 

@@ -4,11 +4,13 @@ import sys
 import time
 import urllib.error
 
-from .gate import Request, Skip, evaluate, parse_allowlist
-from .github import DiffTooLarge, GitHub
-from .llm import ProviderError
-from .providers import Provider, choose
-from .review import InlineComment, build_messages, marker, render, render_too_large, split_inline
+from gate import Request, Skip, TagRelease, evaluate, evaluate_tag, parse_allowlist, parse_version
+from github import DiffTooLarge, GitHub
+from llm import ProviderError
+from providers import Provider, choose
+from release import build_messages as release_messages
+from release import format_commits, previous_tag, render_notes
+from review import InlineComment, build_messages, marker, render, render_too_large, split_inline
 
 DEFAULT_MAX_DIFF_BYTES = 100_000
 
@@ -50,9 +52,79 @@ def post_review_once(gh: GitHub, req: Request, body: str, sha: str, inline: Inli
         gh.post_review(req.repo, req.number, f"{body}\n{tag}", sha, inline)
 
 
+def post_release_once(
+    gh: GitHub, rel: TagRelease, body: str, draft: bool, prerelease: bool
+) -> None:
+    """Create the release once. A race or a timeout must not create a second one."""
+    try:
+        gh.create_release(rel.repo, rel.tag, body, draft, prerelease)
+    except urllib.error.HTTPError as err:
+        # 422 "already_exists": another run won the race. Anything else is a real failure.
+        if err.code == 422 and gh.release_exists(rel.repo, rel.tag):
+            return
+        raise
+    except (urllib.error.URLError, TimeoutError):
+        if gh.release_exists(rel.repo, rel.tag):
+            return
+        gh.create_release(rel.repo, rel.tag, body, draft, prerelease)
+
+
+def run_release(env: dict[str, str], event: dict) -> int:
+    """A version tag was pushed: draft release notes from the commits since the last release."""
+    try:
+        rel = evaluate_tag(env["GITHUB_EVENT_NAME"], event, env["GITHUB_REPOSITORY"])
+    except Skip as reason:
+        print(f"Skipped: {reason}")
+        return 0
+
+    gh = GitHub(env["GH_TOKEN"])
+    # Never overwrite a release that exists, whether a person or an earlier run made it.
+    if gh.release_exists(rel.repo, rel.tag):
+        print("Skipped: this tag already has a release")
+        return 0
+
+    previous = previous_tag(rel.tag, gh.list_tag_names(rel.repo))
+    commits, total = gh.commits_between(rel.repo, previous, rel.tag)
+    if not commits:
+        print("Skipped: no commits since the previous release")
+        return 0
+    text, omitted = format_commits(commits, total)
+
+    start = time.monotonic()
+    try:
+        provider = choose(env)
+        answer = provider.complete(release_messages(rel.tag, previous, text, omitted))
+    except ProviderError as err:
+        print(f"Release notes failed: {err}", file=sys.stderr)
+        return 1
+
+    body = render_notes(
+        answer,
+        repo=rel.repo,
+        tag=rel.tag,
+        previous=previous,
+        model=provider.model,
+        provider=provider.label,
+        server=env.get("GITHUB_SERVER_URL") or "https://github.com",
+    )
+    draft = (env.get("RELEASE_DRAFT") or "").strip().lower() == "true"
+    prerelease = not parse_version(rel.tag)[3]
+    post_release_once(gh, rel, body, draft, prerelease)
+    # Metadata only. Never log commit messages or the notes.
+    print(
+        f"Created release {rel.tag}: provider={provider.label} model={provider.model} "
+        f"commits={len(commits)} draft={draft} prerelease={prerelease} "
+        f"seconds={time.monotonic() - start:.1f}"
+    )
+    return 0
+
+
 def run(env: dict[str, str]) -> int:
     with open(env["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
         event = json.load(f)
+
+    if env.get("GITHUB_EVENT_NAME") == "push":
+        return run_release(env, event)
 
     try:
         req: Request = evaluate(

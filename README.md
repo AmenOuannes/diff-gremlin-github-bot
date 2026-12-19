@@ -92,7 +92,7 @@ The pull request diff is sent to the AI provider you configure (Anthropic or Ope
 ```sh
 uv sync
 uv run pytest
-git diff main | PYTHONPATH=src uv run python -m diff_gremlin.dry_run   # needs a key in .env
+git diff main | uv run python src/dry_run.py   # needs a key in .env
 ```
 
 `infra/` holds the Terraform for the repository and each project's reviewer allowlist. Python 3.11+, standard library only at runtime.

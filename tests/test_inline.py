@@ -1,6 +1,6 @@
 import json
 
-from diff_gremlin.review import added_lines, build_messages, split_inline
+from review import added_lines, build_messages, split_inline
 
 DIFF = """diff --git a/app.py b/app.py
 --- a/app.py

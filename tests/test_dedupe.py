@@ -2,10 +2,10 @@ import io
 import json
 import urllib.error
 
-from diff_gremlin.__main__ import post_once
-from diff_gremlin.gate import Request
-from diff_gremlin.github import GitHub
-from diff_gremlin.review import marker
+from gate import Request
+from github import GitHub
+from main import post_once
+from review import marker
 
 REQ = Request(repo="o/r", number=7, comment_id=99, actor="alice")
 TAG = marker(99)
@@ -74,8 +74,8 @@ def test_timeout_before_comment_landed_posts_again():
 
 # --- inline review posting ---
 
-from diff_gremlin.__main__ import post_review_once  # noqa: E402
-from diff_gremlin.review import InlineComment  # noqa: E402
+from main import post_review_once  # noqa: E402
+from review import InlineComment  # noqa: E402
 
 INLINE = InlineComment(file="app.py", line=11, body="problem")
 

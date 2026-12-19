@@ -3,8 +3,9 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from . import anthropic, openai
-from .llm import ProviderError
+import anthropic
+import openai
+from llm import ProviderError
 
 DEFAULT_MODELS = {"anthropic": "claude-sonnet-5-5", "openai": "gpt-6-luna"}
 LABELS = {"anthropic": "Anthropic", "openai": "OpenAI"}
