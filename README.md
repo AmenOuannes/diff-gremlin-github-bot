@@ -15,12 +15,21 @@ Diff Gremlin is a GitHub Action. An approved reviewer comments on a pull request
 - **Safe by default.** Only allowlisted users with write access can trigger it. The diff is treated as untrusted input.
 - **One review per command.** A retried event does not post twice.
 - **Cheap.** Diffs over 100 KB are skipped before any AI call.
+- **Release notes too.** Push a version tag and it drafts the release notes from your commits.
 
 ## See it in action
 
 A real review of [a demo pull request with three intentional bugs](https://github.com/AmenOuannes/Bixi-predict-next-hour-trips/pull/2):
 
 ![Diff Gremlin review comment listing three findings in a table with severity, issue, and file](assets/review-example.png)
+
+### Release notes from a tag
+
+Push a tag like `v1.2.3`. The Action reads the commits since the previous version tag and creates a **draft** GitHub Release with grouped notes. You read it, then publish it. A real draft from a demo repository, made by [this workflow](https://github.com/AmenOuannes/Bixi-predict-next-hour-trips/blob/main/.github/workflows/diff-gremlin-release.yml):
+
+![A draft GitHub Release titled v0.1.0, with the notes grouped under New and Maintenance](assets/release-example.png)
+
+To turn it on, add [`diff-gremlin-release.yml`](.github/workflows/diff-gremlin-release.yml) to your default branch. It needs `contents: write` and the same AI key as reviews.
 
 ## Quick start
 
@@ -83,7 +92,7 @@ The pull request diff is sent to the AI provider you configure (Anthropic or Ope
 
 ## What's next
 
-- **Now:** pull request reviews on command.
+- **Now:** pull request reviews on command, and release notes from a tag.
 - **Next:** more AI tasks for GitHub workflows. The list is not decided yet.
 - **Later:** a short video demo.
 
