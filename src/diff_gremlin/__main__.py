@@ -1,11 +1,21 @@
 import json
 import os
 import sys
+import time
 
 from .gate import Request, Skip, evaluate, parse_allowlist
 from .github import DiffTooLarge, GitHub
+from .openai import ProviderError, complete
+from .review import build_messages, render, render_too_large
 
 DEFAULT_MAX_DIFF_BYTES = 100_000
+DEFAULT_MODEL = "gpt-6-luna"
+
+
+def review_diff(diff: str, api_key: str, model: str) -> str:
+    """Return the comment body for a diff."""
+    answer = complete(api_key, model, build_messages(diff))
+    return render(answer, model)
 
 
 def run(env: dict[str, str]) -> int:
@@ -32,11 +42,29 @@ def run(env: dict[str, str]) -> int:
     try:
         diff = gh.fetch_diff(req.repo, req.number, max_bytes)
     except DiffTooLarge as err:
-        print(f"Diff too large: {err}")  # step 5 posts the skip notice
+        print(f"Diff too large: {err}")
+        gh.post_comment(req.repo, req.number, render_too_large(max_bytes))
         return 0
 
-    # Never print the diff. Step 5 sends it to the AI provider.
-    print(f"Ready: PR #{req.number}, diff is {len(diff.encode())} bytes")
+    if not diff.strip():
+        print("Skipped: diff is empty")
+        return 0
+
+    # Never print the diff. A provider failure fails the job and posts nothing.
+    model = env.get("OPENAI_MODEL") or DEFAULT_MODEL
+    start = time.monotonic()
+    try:
+        body = review_diff(diff, env["OPENAI_API_KEY"], model)
+    except ProviderError as err:
+        print(f"Review failed: {err}", file=sys.stderr)
+        return 1
+
+    gh.post_comment(req.repo, req.number, body)
+    # Metadata only. Never log the diff or the review text.
+    print(
+        f"Posted review on PR #{req.number}: model={model} diff_bytes={len(diff.encode())} "
+        f"review_chars={len(body)} seconds={time.monotonic() - start:.1f}"
+    )
     return 0
 
 

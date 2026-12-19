@@ -9,6 +9,13 @@ inputs:
   allowed-users:
     description: Comma-separated GitHub logins allowed to request a review.
     required: true
+  openai-api-key:
+    description: OpenAI API key.
+    required: true
+  model:
+    description: OpenAI model used for the review.
+    required: false
+    default: gpt-6-luna
   max-diff-bytes:
     description: Skip diffs larger than this many bytes.
     required: false
@@ -22,6 +29,8 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.github-token }}
         ALLOWED_USERS: ${{ inputs.allowed-users }}
+        OPENAI_API_KEY: ${{ inputs.openai-api-key }}
+        OPENAI_MODEL: ${{ inputs.model }}
         MAX_DIFF_BYTES: ${{ inputs.max-diff-bytes }}
         PYTHONPATH: ${{ github.action_path }}/src
       run: python3 -m diff_gremlin

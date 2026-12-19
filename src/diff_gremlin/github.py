@@ -49,6 +49,21 @@ class GitHub:
             return False
         return data.get("permission") in WRITE_ROLES or data.get("role_name") in WRITE_ROLES
 
+    def post_comment(self, repo: str, number: int, body: str) -> None:
+        req = urllib.request.Request(
+            f"{self._api}/repos/{repo}/issues/{number}/comments",
+            data=json.dumps({"body": body}).encode(),
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {self._token}",
+                "Accept": "application/vnd.github+json",
+                "Content-Type": "application/json",
+                "X-GitHub-Api-Version": "2022-11-28",
+                "User-Agent": "diff-gremlin",
+            },
+        )
+        urllib.request.urlopen(req, timeout=30).close()
+
     def fetch_diff(self, repo: str, number: int, max_bytes: int) -> str:
         """Return the pull request diff. Raise DiffTooLarge over the limit."""
         try:
