@@ -7,6 +7,7 @@ from typing import BinaryIO
 
 API = "https://api.github.com"
 WRITE_ROLES = {"admin", "maintain", "write"}
+MAX_COMMENT_PAGES = 50  # 5,000 comments. Stops a runaway loop.
 
 
 class DiffTooLarge(Exception):
@@ -48,6 +49,24 @@ class GitHub:
         except urllib.error.HTTPError:
             return False
         return data.get("permission") in WRITE_ROLES or data.get("role_name") in WRITE_ROLES
+
+    def has_comment_with(self, repo: str, number: int, marker: str) -> bool:
+        """True if a bot comment on the pull request contains the marker. Checks every page."""
+        for page in range(1, MAX_COMMENT_PAGES + 1):
+            with self._open(
+                f"/repos/{repo}/issues/{number}/comments?per_page=100&page={page}",
+                "application/vnd.github+json",
+            ) as resp:
+                comments = json.load(resp)
+            # Only bots count. A user cannot fake a review by pasting the marker.
+            if any(
+                c.get("user", {}).get("type") == "Bot" and marker in c.get("body", "")
+                for c in comments
+            ):
+                return True
+            if len(comments) < 100:
+                return False
+        return False
 
     def post_comment(self, repo: str, number: int, body: str) -> None:
         req = urllib.request.Request(

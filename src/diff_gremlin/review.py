@@ -85,6 +85,11 @@ def sanitize(markdown: str) -> str:
     return cleaned
 
 
+def marker(comment_id: int) -> str:
+    """Hidden tag that ties a posted comment to the command comment that caused it."""
+    return f"<!-- diff-gremlin:comment={comment_id} -->"
+
+
 def render(answer: str, model: str) -> str:
     body = sanitize(answer)
     if body.strip() == NO_ISSUES:
