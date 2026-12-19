@@ -1,12 +1,40 @@
-# 👹 Diff Gremlin
+<p align="center">
+  <img src="assets/banner.svg" alt="Diff Gremlin: a little gremlin for your GitHub workflows" width="100%">
+</p>
 
-A GitHub Action that reviews a pull request diff with AI. Comment `@diff-gremlin review` on a PR and the gremlin posts one markdown summary. It never changes code.
+<p align="center">
+  <b>Comment <code>@diff-gremlin review</code> on a pull request. Get one AI review. No code is changed.</b>
+</p>
 
-## Use it in your repository
+## What it does
 
-1. Add the AI key as a secret: `gh secret set OPENAI_API_KEY --repo OWNER/REPO`
-2. Add the reviewers as a variable: `gh variable set DIFF_GREMLIN_ALLOWED_USERS --repo OWNER/REPO --body "alice,bob"`
-3. Add `.github/workflows/diff-gremlin.yml` **on the default branch**:
+Diff Gremlin is a GitHub Action. An approved reviewer comments on a pull request, and the gremlin reads the diff and posts one Markdown summary of the specific problems it found.
+
+- **On demand.** It runs only on the exact command. It never reviews every PR on its own.
+- **Diff only.** It never checks out or runs PR code.
+- **Safe by default.** Only allowlisted users with write access can trigger it. The diff is treated as untrusted input.
+- **One review per command.** A retried event does not post twice.
+- **Cheap.** Diffs over 100 KB are skipped before any AI call.
+
+## See it in action
+
+A real review of [a demo pull request with three intentional bugs](https://github.com/AmenOuannes/Bixi-predict-next-hour-trips/pull/2):
+
+![Diff Gremlin review comment listing three findings in a table with severity, issue, and file](assets/review-example.png)
+
+## Quick start
+
+> **Bring your own OpenAI key.** The Action uses the key stored in *your* repository. Nobody else's key, including the author's, is ever used.
+
+1. Add your key as a secret:
+   ```sh
+   gh secret set OPENAI_API_KEY --repo OWNER/REPO
+   ```
+2. Choose who can request a review:
+   ```sh
+   gh variable set DIFF_GREMLIN_ALLOWED_USERS --repo OWNER/REPO --body "alice,bob"
+   ```
+3. Add `.github/workflows/diff-gremlin.yml` **on the default branch**. GitHub runs `issue_comment` workflows only from there.
 
 ```yaml
 name: Diff Gremlin
@@ -29,25 +57,32 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      # Pin to a full commit SHA, not a branch.
-      - uses: AmenOuannes/diff-gremlin-github-bot@<COMMIT_SHA>
+      # Pinned to a full commit SHA (v0.1.0). Do not use a branch name.
+      - uses: AmenOuannes/diff-gremlin-github-bot@f5429c8c732a75adc9eb0ba0ead1fe7950808775
         with:
           github-token: ${{ github.token }}
           allowed-users: ${{ vars.DIFF_GREMLIN_ALLOWED_USERS }}
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
 ```
 
-## Behavior
+4. Open a pull request and comment `@diff-gremlin review`.
 
-- Reviews only on the exact command, from an allowlisted user who still has write access.
-- Reviews the diff only. It never checks out or runs PR code.
-- Skips diffs over `max-diff-bytes` (default 100,000) and posts a notice. Nothing is sent to the AI.
-- One review per command comment. A retried event does not post twice.
-- The model is `gpt-6-luna` by default. Change it with the `model` input.
+### Options
+
+| Input | Default | Purpose |
+|:--|:--|:--|
+| `model` | `gpt-6-luna` | OpenAI model used for the review |
+| `max-diff-bytes` | `100000` | Skip diffs larger than this |
 
 ## Privacy
 
-The PR diff is sent to OpenAI. Do not enable this on repositories whose code must not leave your control.
+The pull request diff is sent to OpenAI. Do not enable Diff Gremlin on a repository whose code must not leave your control. Logs contain run metadata only, never the diff or the review text.
+
+## What's next
+
+- **Now:** pull request reviews on command.
+- **Next:** more AI tasks for GitHub workflows. The list is not decided yet.
+- **Later:** a short video demo.
 
 ## Develop
 
@@ -57,4 +92,4 @@ uv run pytest
 git diff main | PYTHONPATH=src uv run python -m diff_gremlin.dry_run   # needs OPENAI_API_KEY in .env
 ```
 
-`infra/` holds Terraform for the repository and each project's reviewer allowlist.
+`infra/` holds the Terraform for the repository and each project's reviewer allowlist. Python 3.11+, standard library only at runtime.
