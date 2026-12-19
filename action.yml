@@ -1,0 +1,27 @@
+name: Diff Gremlin
+description: Reviews a pull request diff with AI when an approved user comments "@diff-gremlin review".
+author: AmenOuannes
+
+inputs:
+  github-token:
+    description: Token with contents:read and pull-requests:write.
+    required: true
+  allowed-users:
+    description: Comma-separated GitHub logins allowed to request a review.
+    required: true
+  max-diff-bytes:
+    description: Skip diffs larger than this many bytes.
+    required: false
+    default: "100000"
+
+runs:
+  using: composite
+  steps:
+    - name: Run Diff Gremlin
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        ALLOWED_USERS: ${{ inputs.allowed-users }}
+        MAX_DIFF_BYTES: ${{ inputs.max-diff-bytes }}
+        PYTHONPATH: ${{ github.action_path }}/src
+      run: python3 -m diff_gremlin

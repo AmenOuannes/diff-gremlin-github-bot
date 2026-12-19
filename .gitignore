@@ -7,3 +7,9 @@ SPEC.md
 *.tfstate.*
 *.tfvars
 crash.log
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
