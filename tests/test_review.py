@@ -19,12 +19,12 @@ def test_diff_goes_in_user_message_and_system_prompt_distrusts_it():
 
 
 def test_no_issues_token_renders_clean_message():
-    body = render(NO_ISSUES, "gpt-6-luna")
+    body = render(NO_ISSUES, "gpt-6-luna", "OpenAI")
     assert "No clear issues" in body and NO_ISSUES not in body
 
 
 def test_findings_are_posted_as_is_with_header_and_footer():
-    body = render(FINDING, "gpt-6-luna")
+    body = render(FINDING, "gpt-6-luna", "OpenAI")
     assert body.startswith("## 👹 Diff Gremlin review")
     assert FINDING in body
     assert "`gpt-6-luna`" in body and "sent to OpenAI" in body
@@ -42,7 +42,7 @@ def test_code_block_is_untouched():
 
 
 def test_open_fence_is_closed_so_footer_is_not_swallowed():
-    body = render("```diff\n+oops", "m")
+    body = render("```diff\n+oops", "m", "OpenAI")
     assert body.count("```") % 2 == 0
 
 

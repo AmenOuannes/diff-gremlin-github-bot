@@ -24,11 +24,12 @@ A real review of [a demo pull request with three intentional bugs](https://githu
 
 ## Quick start
 
-> **Bring your own OpenAI key.** The Action uses the key stored in *your* repository. Nobody else's key, including the author's, is ever used.
+> **Bring your own AI key.** Use an Anthropic or an OpenAI key. The Action uses the key stored in *your* repository. Nobody else's key, including the author's, is ever used.
 
-1. Add your key as a secret:
+1. Add your key as a secret. Set one. If you set both, Anthropic is used:
    ```sh
-   gh secret set OPENAI_API_KEY --repo OWNER/REPO
+   gh secret set ANTHROPIC_API_KEY --repo OWNER/REPO   # Claude (default model: claude-sonnet-5-5)
+   gh secret set OPENAI_API_KEY --repo OWNER/REPO      # or OpenAI (default model: gpt-6-luna)
    ```
 2. Choose who can request a review:
    ```sh
@@ -62,6 +63,7 @@ jobs:
         with:
           github-token: ${{ github.token }}
           allowed-users: ${{ vars.DIFF_GREMLIN_ALLOWED_USERS }}
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
 ```
 
@@ -71,12 +73,13 @@ jobs:
 
 | Input | Default | Purpose |
 |:--|:--|:--|
-| `model` | `gpt-6-luna` | OpenAI model used for the review |
+| `provider` | `auto` | `auto` uses the provider that has a key (Anthropic if both). Or set `anthropic` or `openai`. |
+| `model` | empty | Empty uses `claude-sonnet-5-5` (Anthropic) or `gpt-6-luna` (OpenAI). |
 | `max-diff-bytes` | `100000` | Skip diffs larger than this |
 
 ## Privacy
 
-The pull request diff is sent to OpenAI. Do not enable Diff Gremlin on a repository whose code must not leave your control. Logs contain run metadata only, never the diff or the review text.
+The pull request diff is sent to the AI provider you configure (Anthropic or OpenAI). Do not enable Diff Gremlin on a repository whose code must not leave your control. Logs contain run metadata only, never the diff or the review text.
 
 ## What's next
 
@@ -89,7 +92,7 @@ The pull request diff is sent to OpenAI. Do not enable Diff Gremlin on a reposit
 ```sh
 uv sync
 uv run pytest
-git diff main | PYTHONPATH=src uv run python -m diff_gremlin.dry_run   # needs OPENAI_API_KEY in .env
+git diff main | PYTHONPATH=src uv run python -m diff_gremlin.dry_run   # needs a key in .env
 ```
 
 `infra/` holds the Terraform for the repository and each project's reviewer allowlist. Python 3.11+, standard library only at runtime.

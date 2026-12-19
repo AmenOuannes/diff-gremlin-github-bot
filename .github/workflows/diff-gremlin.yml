@@ -31,4 +31,5 @@ jobs:
         with:
           github-token: ${{ github.token }}
           allowed-users: ${{ vars.DIFF_GREMLIN_ALLOWED_USERS }}
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}

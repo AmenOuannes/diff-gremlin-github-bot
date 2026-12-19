@@ -18,7 +18,8 @@ resource "github_repository" "home" {
 }
 
 # Per-project reviewer allowlist, read by the workflow as vars.DIFF_GREMLIN_ALLOWED_USERS.
-# The AI key is NOT managed here. Add it with: gh secret set OPENAI_API_KEY --repo OWNER/REPO
+# The AI key is NOT managed here. Add one with:
+#   gh secret set ANTHROPIC_API_KEY --repo OWNER/REPO   (or OPENAI_API_KEY)
 resource "github_actions_variable" "allowed_users" {
   for_each = var.projects
 

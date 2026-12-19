@@ -12,7 +12,9 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from .__main__ import DEFAULT_MODEL, review_diff
+from .__main__ import review_diff
+from .llm import ProviderError
+from .providers import choose
 
 LOG_DIR = Path(".dry-runs")
 
@@ -43,15 +45,15 @@ def save_run(diff: str, review: str, model: str, seconds: float) -> Path:
 
 if __name__ == "__main__":
     load_env(Path(".env"))
-    key = os.environ.get("OPENAI_API_KEY")
-    if not key:
-        sys.exit("Set OPENAI_API_KEY in .env")
-    model = os.environ.get("OPENAI_MODEL") or DEFAULT_MODEL
+    try:
+        provider = choose(dict(os.environ))
+    except ProviderError as err:
+        sys.exit(f"{err} (set ANTHROPIC_API_KEY or OPENAI_API_KEY in .env)")
     diff = sys.stdin.read()
     start = time.monotonic()
     inline = "--inline" in sys.argv
-    review, comment = review_diff(diff, key, model, inline)
-    folder = save_run(diff, review, model, time.monotonic() - start)
+    review, comment = review_diff(diff, provider, inline)
+    folder = save_run(diff, review, provider.model, time.monotonic() - start)
     print(review)
     if comment:
         print(f"\n[inline comment on {comment.file}:{comment.line}]\n{comment.body}")

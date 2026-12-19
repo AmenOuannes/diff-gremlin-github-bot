@@ -1,36 +1,17 @@
-"""Minimal OpenAI Chat Completions client. Standard library only."""
+"""Minimal OpenAI Chat Completions client."""
 
-import json
-import urllib.error
-import urllib.request
+from .llm import ProviderError, post_json
 
 API = "https://api.openai.com/v1/chat/completions"
 
 
-class ProviderError(Exception):
-    """The AI provider call failed or returned an unusable answer."""
-
-
 def complete(api_key: str, model: str, messages: list[dict], url: str = API) -> str:
-    body = json.dumps({"model": model, "messages": messages}).encode()
-    req = urllib.request.Request(
+    data = post_json(
         url,
-        data=body,
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-            "User-Agent": "diff-gremlin",
-        },
+        {"Authorization": f"Bearer {api_key}"},
+        {"model": model, "messages": messages},
+        "OpenAI",
     )
-    try:
-        with urllib.request.urlopen(req, timeout=120) as resp:
-            data = json.load(resp)
-    except urllib.error.HTTPError as err:
-        # Status only. The error body can echo part of the API key.
-        raise ProviderError(f"OpenAI returned HTTP {err.code}") from err
-    except (urllib.error.URLError, TimeoutError) as err:
-        raise ProviderError(f"OpenAI request failed: {type(err).__name__}") from err
-
     try:
         text = data["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError) as err:

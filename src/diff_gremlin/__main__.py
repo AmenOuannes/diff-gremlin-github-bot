@@ -6,20 +6,20 @@ import urllib.error
 
 from .gate import Request, Skip, evaluate, parse_allowlist
 from .github import DiffTooLarge, GitHub
-from .openai import ProviderError, complete
+from .llm import ProviderError
+from .providers import Provider, choose
 from .review import InlineComment, build_messages, marker, render, render_too_large, split_inline
 
 DEFAULT_MAX_DIFF_BYTES = 100_000
-DEFAULT_MODEL = "gpt-6-luna"
 
 
 def review_diff(
-    diff: str, api_key: str, model: str, inline: bool = False
+    diff: str, provider: Provider, inline: bool = False
 ) -> tuple[str, InlineComment | None]:
     """Return the summary body and, in inline mode, one verified inline comment."""
-    answer = complete(api_key, model, build_messages(diff, inline))
+    answer = provider.complete(build_messages(diff, inline))
     markdown, comment = split_inline(answer, diff)
-    return render(markdown, model), comment if inline else None
+    return render(markdown, provider.model, provider.label), comment if inline else None
 
 
 def post_once(gh: GitHub, req: Request, body: str) -> None:
@@ -94,10 +94,10 @@ def run(env: dict[str, str]) -> int:
         return 0
 
     # Never print the diff. A provider failure fails the job and posts nothing.
-    model = env.get("OPENAI_MODEL") or DEFAULT_MODEL
     start = time.monotonic()
     try:
-        body, inline = review_diff(diff, env["OPENAI_API_KEY"], model, req.inline)
+        provider = choose(env)
+        body, inline = review_diff(diff, provider, req.inline)
     except ProviderError as err:
         print(f"Review failed: {err}", file=sys.stderr)
         return 1
@@ -109,7 +109,8 @@ def run(env: dict[str, str]) -> int:
         post_once(gh, req, body)
     # Metadata only. Never log the diff or the review text.
     print(
-        f"Posted review on PR #{req.number}: model={model} diff_bytes={len(diff.encode())} "
+        f"Posted review on PR #{req.number}: provider={provider.label} model={provider.model} "
+        f"diff_bytes={len(diff.encode())} "
         f"review_chars={len(body)} inline={bool(inline)} seconds={time.monotonic() - start:.1f}"
     )
     return 0

@@ -107,7 +107,7 @@ def marker(comment_id: int) -> str:
     return f"<!-- diff-gremlin:comment={comment_id} -->"
 
 
-def render(answer: str, model: str) -> str:
+def render(answer: str, model: str, provider: str) -> str:
     body = sanitize(answer)
     if body.strip() == NO_ISSUES:
         body = (
@@ -121,7 +121,7 @@ def render(answer: str, model: str) -> str:
             "",
             "---",
             "",
-            f"<sub>🤖 AI-generated with `{model}` · the diff was sent to OpenAI · "
+            f"<sub>🤖 AI-generated with `{model}` · the diff was sent to {provider} · "
             "verify before acting</sub>",
         ]
     )

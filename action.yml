@@ -9,13 +9,22 @@ inputs:
   allowed-users:
     description: Comma-separated GitHub logins allowed to request a review.
     required: true
-  openai-api-key:
-    description: OpenAI API key.
-    required: true
-  model:
-    description: OpenAI model used for the review.
+  anthropic-api-key:
+    description: Anthropic API key. Set this or openai-api-key.
     required: false
-    default: gpt-6-luna
+    default: ""
+  openai-api-key:
+    description: OpenAI API key. Set this or anthropic-api-key.
+    required: false
+    default: ""
+  provider:
+    description: "auto, anthropic, or openai. auto uses the provider that has a key (Anthropic if both)."
+    required: false
+    default: auto
+  model:
+    description: Model for the review. Empty uses claude-sonnet-5-5 (Anthropic) or gpt-6-luna (OpenAI).
+    required: false
+    default: ""
   max-diff-bytes:
     description: Skip diffs larger than this many bytes.
     required: false
@@ -29,8 +38,10 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.github-token }}
         ALLOWED_USERS: ${{ inputs.allowed-users }}
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
         OPENAI_API_KEY: ${{ inputs.openai-api-key }}
-        OPENAI_MODEL: ${{ inputs.model }}
+        AI_PROVIDER: ${{ inputs.provider }}
+        AI_MODEL: ${{ inputs.model }}
         MAX_DIFF_BYTES: ${{ inputs.max-diff-bytes }}
         PYTHONPATH: ${{ github.action_path }}/src
       run: python3 -m diff_gremlin
