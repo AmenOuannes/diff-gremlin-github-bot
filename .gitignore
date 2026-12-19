@@ -1,2 +1,9 @@
 # Private dev notes
 SPEC.md
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log

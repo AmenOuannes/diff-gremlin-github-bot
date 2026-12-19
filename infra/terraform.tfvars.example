@@ -1,0 +1,6 @@
+owner = "AmenOuannes"
+
+# Repository name => reviewer logins allowed to run "@diff-gremlin review".
+projects = {
+  "diff-gremlin-github-bot" = ["AmenOuannes"]
+}
