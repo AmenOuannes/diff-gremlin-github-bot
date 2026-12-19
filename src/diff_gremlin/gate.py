@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 COMMAND = "@diff-gremlin review"
+INLINE_COMMAND = "@diff-gremlin review inline"
 
 
 class Skip(Exception):
@@ -15,6 +16,7 @@ class Request:
     number: int
     comment_id: int
     actor: str
+    inline: bool = False
 
 
 def parse_allowlist(raw: str) -> set[str]:
@@ -29,7 +31,8 @@ def evaluate(event_name: str, event: dict, repo: str, allowed: set[str]) -> Requ
         raise Skip("comment is on an issue, not a pull request")
 
     comment = event.get("comment", {})
-    if comment.get("body", "").strip() != COMMAND:
+    body = comment.get("body", "").strip()
+    if body not in (COMMAND, INLINE_COMMAND):
         raise Skip("comment is not the review command")
 
     actor = comment.get("user", {}).get("login", "")
@@ -41,4 +44,5 @@ def evaluate(event_name: str, event: dict, repo: str, allowed: set[str]) -> Requ
         number=event["issue"]["number"],
         comment_id=comment["id"],
         actor=actor,
+        inline=body == INLINE_COMMAND,
     )
