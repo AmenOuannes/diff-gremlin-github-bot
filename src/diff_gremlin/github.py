@@ -50,28 +50,51 @@ class GitHub:
             return False
         return data.get("permission") in WRITE_ROLES or data.get("role_name") in WRITE_ROLES
 
-    def has_comment_with(self, repo: str, number: int, marker: str) -> bool:
-        """True if a bot comment on the pull request contains the marker. Checks every page."""
+    def _marker_in(self, path: str, marker: str) -> bool:
+        """True if a bot item on any page of a list endpoint contains the marker."""
         for page in range(1, MAX_COMMENT_PAGES + 1):
             with self._open(
-                f"/repos/{repo}/issues/{number}/comments?per_page=100&page={page}",
-                "application/vnd.github+json",
+                f"{path}?per_page=100&page={page}", "application/vnd.github+json"
             ) as resp:
-                comments = json.load(resp)
+                items = json.load(resp)
             # Only bots count. A user cannot fake a review by pasting the marker.
             if any(
-                c.get("user", {}).get("type") == "Bot" and marker in c.get("body", "")
-                for c in comments
+                i.get("user", {}).get("type") == "Bot" and marker in (i.get("body") or "")
+                for i in items
             ):
                 return True
-            if len(comments) < 100:
+            if len(items) < 100:
                 return False
         return False
 
-    def post_comment(self, repo: str, number: int, body: str) -> None:
+    def has_comment_with(self, repo: str, number: int, marker: str) -> bool:
+        """True if a bot comment on the pull request contains the marker. Checks every page."""
+        return self._marker_in(f"/repos/{repo}/issues/{number}/comments", marker)
+
+    def has_review_with(self, repo: str, number: int, marker: str) -> bool:
+        """True if a bot review on the pull request contains the marker. Checks every page."""
+        return self._marker_in(f"/repos/{repo}/pulls/{number}/reviews", marker)
+
+    def head_sha(self, repo: str, number: int) -> str:
+        with self._open(f"/repos/{repo}/pulls/{number}", "application/vnd.github+json") as resp:
+            return json.load(resp)["head"]["sha"]
+
+    def post_review(self, repo: str, number: int, body: str, commit_id: str, inline) -> None:
+        """One review: the summary plus one inline comment on an added line."""
+        payload = {
+            "commit_id": commit_id,
+            "event": "COMMENT",
+            "body": body,
+            "comments": [
+                {"path": inline.file, "line": inline.line, "side": "RIGHT", "body": inline.body}
+            ],
+        }
+        self._post(f"/repos/{repo}/pulls/{number}/reviews", payload)
+
+    def _post(self, path: str, payload: dict) -> None:
         req = urllib.request.Request(
-            f"{self._api}/repos/{repo}/issues/{number}/comments",
-            data=json.dumps({"body": body}).encode(),
+            f"{self._api}{path}",
+            data=json.dumps(payload).encode(),
             method="POST",
             headers={
                 "Authorization": f"Bearer {self._token}",
@@ -82,6 +105,9 @@ class GitHub:
             },
         )
         urllib.request.urlopen(req, timeout=30).close()
+
+    def post_comment(self, repo: str, number: int, body: str) -> None:
+        self._post(f"/repos/{repo}/issues/{number}/comments", {"body": body})
 
     def fetch_diff(self, repo: str, number: int, max_bytes: int) -> str:
         """Return the pull request diff. Raise DiffTooLarge over the limit."""

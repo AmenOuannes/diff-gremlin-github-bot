@@ -1,6 +1,6 @@
 """Local test: review a diff from stdin and print the comment. Nothing is posted.
 
-    git diff main | PYTHONPATH=src uv run python -m diff_gremlin.dry_run
+    git diff main | PYTHONPATH=src uv run python -m diff_gremlin.dry_run [--inline]
 
 Each run is saved in .dry-runs/<timestamp>/ (git ignores it): diff.patch, review.md, meta.json.
 """
@@ -49,7 +49,10 @@ if __name__ == "__main__":
     model = os.environ.get("OPENAI_MODEL") or DEFAULT_MODEL
     diff = sys.stdin.read()
     start = time.monotonic()
-    review = review_diff(diff, key, model)
+    inline = "--inline" in sys.argv
+    review, comment = review_diff(diff, key, model, inline)
     folder = save_run(diff, review, model, time.monotonic() - start)
     print(review)
+    if comment:
+        print(f"\n[inline comment on {comment.file}:{comment.line}]\n{comment.body}")
     print(f"\n[saved to {folder}]", file=sys.stderr)

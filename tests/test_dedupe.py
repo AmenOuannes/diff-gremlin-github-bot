@@ -70,3 +70,73 @@ def test_timeout_before_comment_landed_posts_again():
     gh = FlakyGitHub(landed=False)
     post_once(gh, REQ, "review")
     assert len(gh.posts) == 2
+
+
+# --- inline review posting ---
+
+from diff_gremlin.__main__ import post_review_once  # noqa: E402
+from diff_gremlin.review import InlineComment  # noqa: E402
+
+INLINE = InlineComment(file="app.py", line=11, body="problem")
+
+
+class ReviewGitHub:
+    """Records posts. `first_error` is raised by the first review POST only."""
+
+    def __init__(self, first_error=None, landed=False):
+        self.first_error = first_error
+        self.landed = landed
+        self.reviews = []
+        self.comments = []
+
+    def post_review(self, repo, number, body, commit_id, inline):
+        self.reviews.append((body, commit_id, inline))
+        if len(self.reviews) == 1 and self.first_error:
+            raise self.first_error
+
+    def post_comment(self, repo, number, body):
+        self.comments.append(body)
+
+    def has_review_with(self, repo, number, marker_):
+        return self.landed
+
+
+def http_error(code):
+    return urllib.error.HTTPError("u", code, "err", {}, None)
+
+
+def test_review_posts_summary_and_inline_together_with_marker():
+    gh = ReviewGitHub()
+    post_review_once(gh, REQ, "summary", "abc123", INLINE)
+    body, sha, inline = gh.reviews[0]
+    assert TAG in body and sha == "abc123" and inline is INLINE
+    assert gh.comments == []
+
+
+def test_rejected_line_falls_back_to_summary_comment_only():
+    gh = ReviewGitHub(first_error=http_error(422))
+    post_review_once(gh, REQ, "summary", "abc123", INLINE)
+    assert len(gh.reviews) == 1 and len(gh.comments) == 1 and TAG in gh.comments[0]
+
+
+def test_other_http_errors_are_not_swallowed():
+    gh = ReviewGitHub(first_error=http_error(500))
+    try:
+        post_review_once(gh, REQ, "summary", "abc123", INLINE)
+    except urllib.error.HTTPError:
+        pass
+    else:
+        raise AssertionError("expected HTTPError")
+    assert gh.comments == []
+
+
+def test_review_timeout_after_it_landed_does_not_post_again():
+    gh = ReviewGitHub(first_error=urllib.error.URLError("timeout"), landed=True)
+    post_review_once(gh, REQ, "summary", "abc123", INLINE)
+    assert len(gh.reviews) == 1 and gh.comments == []
+
+
+def test_review_timeout_before_it_landed_posts_again():
+    gh = ReviewGitHub(first_error=urllib.error.URLError("timeout"), landed=False)
+    post_review_once(gh, REQ, "summary", "abc123", INLINE)
+    assert len(gh.reviews) == 2

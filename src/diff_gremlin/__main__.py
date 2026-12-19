@@ -7,16 +7,19 @@ import urllib.error
 from .gate import Request, Skip, evaluate, parse_allowlist
 from .github import DiffTooLarge, GitHub
 from .openai import ProviderError, complete
-from .review import build_messages, marker, render, render_too_large
+from .review import InlineComment, build_messages, marker, render, render_too_large, split_inline
 
 DEFAULT_MAX_DIFF_BYTES = 100_000
 DEFAULT_MODEL = "gpt-6-luna"
 
 
-def review_diff(diff: str, api_key: str, model: str) -> str:
-    """Return the comment body for a diff."""
-    answer = complete(api_key, model, build_messages(diff))
-    return render(answer, model)
+def review_diff(
+    diff: str, api_key: str, model: str, inline: bool = False
+) -> tuple[str, InlineComment | None]:
+    """Return the summary body and, in inline mode, one verified inline comment."""
+    answer = complete(api_key, model, build_messages(diff, inline))
+    markdown, comment = split_inline(answer, diff)
+    return render(markdown, model), comment if inline else None
 
 
 def post_once(gh: GitHub, req: Request, body: str) -> None:
@@ -29,6 +32,22 @@ def post_once(gh: GitHub, req: Request, body: str) -> None:
         if gh.has_comment_with(req.repo, req.number, tag):
             return
         gh.post_comment(req.repo, req.number, body)
+
+
+def post_review_once(gh: GitHub, req: Request, body: str, sha: str, inline: InlineComment) -> None:
+    """Post the summary and inline comment as one review. If GitHub rejects the line, post the
+    summary alone. After a network error, post again only if the review never landed."""
+    tag = marker(req.comment_id)
+    try:
+        gh.post_review(req.repo, req.number, f"{body}\n{tag}", sha, inline)
+    except urllib.error.HTTPError as err:
+        if err.code != 422:
+            raise
+        post_once(gh, req, body)  # a 422 creates nothing, so there is no duplicate
+    except (urllib.error.URLError, TimeoutError):
+        if gh.has_review_with(req.repo, req.number, tag):
+            return
+        gh.post_review(req.repo, req.number, f"{body}\n{tag}", sha, inline)
 
 
 def run(env: dict[str, str]) -> int:
@@ -52,9 +71,15 @@ def run(env: dict[str, str]) -> int:
         return 0
 
     # Same event retried: a review for this command comment already exists. Spend nothing.
-    if gh.has_comment_with(req.repo, req.number, marker(req.comment_id)):
+    tag = marker(req.comment_id)
+    if gh.has_comment_with(req.repo, req.number, tag) or gh.has_review_with(
+        req.repo, req.number, tag
+    ):
         print("Skipped: this command already has a review")
         return 0
+
+    # Inline mode: note the head commit before reading the diff, so line numbers match it.
+    sha = gh.head_sha(req.repo, req.number) if req.inline else ""
 
     max_bytes = int(env.get("MAX_DIFF_BYTES") or DEFAULT_MAX_DIFF_BYTES)
     try:
@@ -72,16 +97,20 @@ def run(env: dict[str, str]) -> int:
     model = env.get("OPENAI_MODEL") or DEFAULT_MODEL
     start = time.monotonic()
     try:
-        body = review_diff(diff, env["OPENAI_API_KEY"], model)
+        body, inline = review_diff(diff, env["OPENAI_API_KEY"], model, req.inline)
     except ProviderError as err:
         print(f"Review failed: {err}", file=sys.stderr)
         return 1
 
-    post_once(gh, req, body)
+    # A push during the review makes the line numbers stale. Then post the summary only.
+    if inline and gh.head_sha(req.repo, req.number) == sha:
+        post_review_once(gh, req, body, sha, inline)
+    else:
+        post_once(gh, req, body)
     # Metadata only. Never log the diff or the review text.
     print(
         f"Posted review on PR #{req.number}: model={model} diff_bytes={len(diff.encode())} "
-        f"review_chars={len(body)} seconds={time.monotonic() - start:.1f}"
+        f"review_chars={len(body)} inline={bool(inline)} seconds={time.monotonic() - start:.1f}"
     )
     return 0
 
