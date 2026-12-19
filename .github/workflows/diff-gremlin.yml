@@ -1,0 +1,39 @@
+name: Diff Gremlin
+
+on:
+  issue_comment:
+    types: [created]
+
+# No default access. The job grants only what it needs.
+permissions: {}
+
+# One run per command comment. A retry of the same event waits, then sees the existing review.
+concurrency:
+  group: diff-gremlin-${{ github.event.comment.id }}
+  cancel-in-progress: false
+
+jobs:
+  review:
+    # Cheap prefilter. Python re-checks the exact command and the allowlist.
+    if: >-
+      github.event.issue.pull_request != null
+      && startsWith(github.event.comment.body, '@diff-gremlin review')
+      && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # read the pull request diff
+      pull-requests: write # post the summary comment on a pull request
+    steps:
+      # No checkout. Never fetch or run pull request code.
+      - name: Check token access (replaced by the Action in step 4)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          ACTOR: ${{ github.event.comment.user.login }}
+          ALLOWED_USERS: ${{ vars.DIFF_GREMLIN_ALLOWED_USERS }}
+        run: |
+          echo "Allowlist set: ${ALLOWED_USERS:+yes}"
+          echo "Repository role: $(gh api "repos/$REPO/collaborators/$ACTOR/permission" --jq .permission)"
+          echo "Diff bytes: $(gh api -H 'Accept: application/vnd.github.diff' "repos/$REPO/pulls/$PR_NUMBER" | wc -c)"
