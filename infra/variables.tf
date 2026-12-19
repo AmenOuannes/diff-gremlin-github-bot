@@ -10,9 +10,9 @@ variable "home_repository" {
 }
 
 variable "visibility" {
-  description = "Visibility of the home repository. Change to \"public\" when you go live."
+  description = "Visibility of the home repository. Public so other repositories can use the Action."
   type        = string
-  default     = "private"
+  default     = "public"
 
   validation {
     condition     = contains(["private", "public"], var.visibility)
